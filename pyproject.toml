@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chemical-primer"
+version = "0.1.0"
+description = "Chemical Primes: Cross-platform synthesis compilation via irreducible reaction primitives"
+license = {text = "MIT"}
+authors = [{name = "Michael Bieg", email = "Bieg.Michael@web.de"}]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+chem-prime = "chemical_primer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

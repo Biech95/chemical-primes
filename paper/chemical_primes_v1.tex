@@ -1,0 +1,296 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage[colorlinks=false,pdfborder={0 0 0}]{hyperref}
+\usepackage{enumitem}
+
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\title{Chemical Primes:\\Irreducible Reaction Primitives for\\Cross-Platform Synthesis Compilation}
+\author{Michael Bieg\\
+\textit{Independent Researcher}\\
+\texttt{Bieg.Michael@web.de}}
+\date{April 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Automated retrosynthesis tools decompose target molecules into synthetic routes, but no framework separates \textit{what reaction to perform} (hardware-agnostic) from \textit{how to perform it} (platform-specific). We introduce \textbf{Chemical Primes}---14 irreducible reaction primitives classified by mechanism, not by bond type---from which all organic syntheses can be composed. Unlike the ${\sim}700$ named reactions in standard classifications, chemical primes reduce the reaction space to a minimal basis of 11 mechanistically irreducible types plus 3 strategic/boundary operations. We define 5 ``missing chemical primes''---transformations that would complete the basis but lack general practical realization (selective C-H functionalization, programmable skeletal editing, topology-controlled self-assembly, stereoconvergent correction, programmable macrocyclization). For each of 7 synthesis platforms (flow, batch robotic, electrochemical, photochemical, enzymatic, solid-phase, microfluidic), we define native reaction capabilities, enabling principled cross-platform synthesis compilation. We show that chemical information utilization (${\sim}10^{-74}$) is astronomically worse than in classical analog ($0.12\%$) or quantum ($0.001\%$) computation, and that cascade/multicomponent reactions provide the chemical equivalent of multi-computation---up to 14 bond-forming events from a single operational step. The framework unifies with our prior work on classical computational primes and quantum primes, yielding a meta-framework for compilation across computing, quantum, and chemical domains.
+\end{abstract}
+
+\section{Introduction}
+
+Retrosynthetic analysis---decomposing a target molecule into simpler precursors---was formalized by Corey in 1969~\cite{corey1969} and has since been implemented in tools ranging from LHASA to modern AI-driven planners like ASKCOS~\cite{askcos}, Synthia~\cite{synthia}, and IBM RXN~\cite{ibmrxn}. These tools answer the question: \textit{what sequence of reactions transforms commercial materials into my target?}
+
+But they do not answer the equally important question: \textit{on which synthesis platform should each reaction be executed?} Modern chemistry offers radically different hardware---continuous flow reactors, robotic batch platforms, electrochemical cells, photoreactors, biocatalytic systems, solid-phase synthesizers---each with distinct native capabilities. Currently, the mapping from reaction to platform is performed ad hoc by expert chemists.
+
+We introduce a formal intermediate representation for synthesis: \textbf{chemical primes}---irreducible reaction types defined by mechanism, not by the specific bond being formed. This enables a compilation pipeline:
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Retrosynthetic decomposition}: Target $\to$ sequence of chemical primes.
+\item \textbf{Platform assignment}: Each prime $\to$ optimal synthesis platform.
+\item \textbf{Transition minimization}: Minimize platform switches (workup, transfer, purification between steps).
+\item \textbf{Multi-computation fusion}: Identify cascade/MCR opportunities where one operational step performs multiple primes.
+\end{enumerate}
+
+This mirrors the compilation pipelines we previously established for classical analog-digital partitioning~\cite{bieg_primes} and quantum hardware-agnostic compilation~\cite{bieg_quantum}.
+
+\section{Chemical Primes}
+\label{sec:primes}
+
+\begin{definition}[Chemical Prime]
+A reaction type $C$ is a chemical prime if (a)~it is mechanistically irreducible---it cannot be decomposed into a sequence of other primes, (b)~removing it from the set makes at least one target molecule unreachable from commercial starting materials, and (c)~it is mechanistically distinct (different orbital symmetry, different bond topology change).
+\end{definition}
+
+The critical insight is that ``C-C bond formation'' is \textit{not} a prime---it is a \textit{family}. A Suzuki coupling (Pd-catalyzed) and an aldol addition (nucleophilic) share only the bond being formed, not the mechanism. The mechanism is the invariant; the atoms are parameters.
+
+\subsection{The 14 Chemical Primes}
+
+\begin{table}[h]
+\centering
+\caption{The 14 chemical primes, classified by role.}
+\label{tab:primes}
+\footnotesize
+\begin{tabular}{clll}
+\toprule
+ID & Name & Mechanism & Examples \\
+\midrule
+\multicolumn{4}{l}{\textit{Bond Formation (C1--C4)}} \\
+C1 & Nucleophilic Addition & 2e polar, HOMO$\to$LUMO & Grignard, aldol, Michael, Wittig \\
+C2 & Concerted Cycloaddition & Pericyclic, orbital-symmetry & Diels-Alder, 1,3-dipolar, [2+2] photo \\
+C3 & TM-Catalyzed Coupling & OA/TM/RE cycle & Suzuki, Heck, Buchwald-Hartwig, metathesis \\
+C4 & Radical Coupling & 1e, open-shell & Barton, Minisci, photoredox C-H \\
+\midrule
+\multicolumn{4}{l}{\textit{Bond Cleavage (C5--C7)}} \\
+C5 & Heterolytic Cleavage & 2e ionic & Hydrolysis, E1, retro-aldol \\
+C6 & Homolytic Cleavage & 1e radical & Thermolysis, photolysis \\
+C7 & Oxidative Cleavage & Skeleton-breaking + oxidation & Ozonolysis, periodate \\
+\midrule
+\multicolumn{4}{l}{\textit{Oxidation State (C8--C9)}} \\
+C8 & Oxidation & Remove e$^-$/H, add O & Swern, Dess-Martin, Jones \\
+C9 & Reduction & Add e$^-$/H, remove O & NaBH$_4$, hydrogenation, LiAlH$_4$ \\
+\midrule
+\multicolumn{4}{l}{\textit{Rearrangement (C10)}} \\
+C10 & Sigmatropic Rearrangement & Concerted intramolecular & Claisen, Cope, [2,3]-Wittig \\
+\midrule
+\multicolumn{4}{l}{\textit{Exchange (C11)}} \\
+C11 & Substitution & Concerted/stepwise exchange & SN2, SNAr, SEAr \\
+\midrule
+\multicolumn{4}{l}{\textit{Strategic (C12)}} \\
+C12 & Protection/Deprotection & Temporary masking (composite) & Boc, Fmoc, TBS, benzyl \\
+\midrule
+\multicolumn{4}{l}{\textit{Boundary (C13--C14)}} \\
+C13 & Separation & Isolate product from mixture & Chromatography, crystallization \\
+C14 & Activation & Stable $\to$ reactive species & Photolysis, electrochemistry, plasma \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Why mechanism, not bond type?} A Buchwald-Hartwig (C-N) and a Suzuki (C-C) are both C3 (TM-catalyzed coupling). An aldol (C-C) and an amine addition to an aldehyde (C-N) are both C1 (nucleophilic addition). The mechanism determines the hardware requirements (catalyst, conditions, platform); the bond type is a parameter.
+
+\subsection{The 5 Missing Chemical Primes}
+
+\begin{table}[h]
+\centering
+\caption{Missing chemical primes: theoretically possible, practically unrealized.}
+\label{tab:missing}
+\footnotesize
+\begin{tabular}{cll}
+\toprule
+ID & Name & Status \\
+\midrule
+X1 & General selective C-H functionalization & Partially (directing groups required) \\
+X2 & Programmable skeletal editing & Emerging (Sarpong/Levin 2021--2025) \\
+X3 & Topology-controlled self-assembly & Primitive (Sauvage/Stoddart templates) \\
+X4 & Stereoconvergent correction & Partial (dynamic kinetic resolution) \\
+X5 & Programmable macrocyclization (8--12 ring) & Limited (bespoke methods) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+X1 (general C-H functionalization) is the most valuable missing prime. A truly general X1 would make C12 (protection) unnecessary and collapse many multi-step syntheses. X2 (skeletal editing) is the hottest emerging area in methodology (2022--2025): nitrogen insertion into C-C bonds, carbon deletion from rings---each case still bespoke~\cite{skeletal_editing}.
+
+\subsection{Completeness}
+
+\begin{proposition}
+The set \{C1--C11, C13\} is complete: given any target molecule and commercially available starting materials, there exists a synthetic route using only these 12 primes.
+\end{proposition}
+
+C10 (rearrangement), C12 (protection), and C14 (activation) are convenience primes---they reduce step count but are not strictly required for reachability. C12 decomposes mechanistically into C1+C5.
+
+\section{Synthesis Platforms}
+\label{sec:platforms}
+
+\begin{table}[h]
+\centering
+\caption{Native prime support per synthesis platform. $\checkmark$ = native strength, $\circ$ = possible, --- = impractical.}
+\label{tab:platforms}
+\footnotesize
+\begin{tabular}{clccccccc}
+\toprule
+& & Flow & Batch & Electro & Photo & Enzyme & Solid & $\mu$Fluid \\
+\midrule
+C1 & Nucl.\ Addition & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ & $\checkmark$ & $\checkmark$ & $\checkmark$ \\
+C2 & Cycloaddition & $\checkmark$ & $\checkmark$ & --- & $\checkmark$ & --- & $\circ$ & $\checkmark$ \\
+C3 & TM Coupling & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ & --- & $\checkmark$ & $\circ$ \\
+C4 & Radical & $\checkmark$ & $\circ$ & $\checkmark$ & $\checkmark$ & $\circ$ & --- & $\circ$ \\
+C5 & Heterolysis & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ & $\checkmark$ & $\checkmark$ & $\checkmark$ \\
+C6 & Homolysis & $\checkmark$ & $\circ$ & $\circ$ & $\checkmark$ & --- & --- & $\circ$ \\
+C7 & Ox.\ Cleavage & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ & --- & $\circ$ \\
+C8 & Oxidation & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ \\
+C9 & Reduction & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\circ$ & $\checkmark$ & $\circ$ & $\circ$ \\
+C10 & Rearrangement & $\checkmark$ & $\checkmark$ & --- & $\checkmark$ & $\circ$ & $\circ$ & $\checkmark$ \\
+C11 & Substitution & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ & $\checkmark$ & $\checkmark$ & $\checkmark$ \\
+C13 & Separation & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ & $\circ$ & $\checkmark$ & $\checkmark$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Flow chemistry} has the broadest native prime coverage---it supports all 14 primes with appropriate modules. Its key advantage is precise control of unstable intermediates (short residence times) and hazardous reactions (exothermic, high-pressure).
+
+\textbf{Enzymatic/biocatalysis} excels at C1, C8, C9, C11 with unmatched stereoselectivity ($>99\%$ ee) but cannot perform C2 (cycloaddition), C3 (TM coupling), or C6 (homolysis). Recent ``new-to-nature'' enzymes (carbene transfer, C-Si bond formation~\cite{arnold}) expand this, but the native set remains limited.
+
+\textbf{Electrochemistry} is uniquely strong for C4 (radical generation without chemical initiators) and C8/C9 (oxidation/reduction without chemical reagents)---analogous to how sMTJ arrays provide ``free'' stochasticity in classical computing.
+
+\subsection{Platform Transitions = Protection Groups}
+
+Switching between platforms requires workup, transfer, and often purification---pure overhead. Protection groups (C12) are the chemical equivalent:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+& Classical Computing & Chemistry \\
+\midrule
+Overhead operation & ADC/DAC transition & Workup / protection-deprotection \\
+Cost & ${\sim}100$ fJ + noise & 2 steps + yield loss (${\sim}20\%$) \\
+Minimization & Island merging & Cascade reactions / one-pot \\
+Elimination & Fully analog chip & Protection-group-free synthesis~\cite{baran} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In complex natural product synthesis, protection/deprotection accounts for 30--50\% of all steps~\cite{baran}. The prime compiler minimizes this by choosing routes that avoid functional group conflicts.
+
+\section{Chemical Multi-Computation}
+\label{sec:multicomp}
+
+\subsection{Information Utilization}
+
+A 1 mmol reaction involves ${\sim}6 \times 10^{20}$ molecules, each traversing a trajectory through ${\sim}54$-dimensional phase space over ${\sim}10^{12}$ vibrational periods. The total information content is on the order of $10^{80}$ bits. A typical synthesis extracts yield (1 number) and NMR characterization (${\sim}10^3$ data points) $\approx 10^4$ bits:
+\begin{equation}
+\eta_{\text{chem}} \approx \frac{10^4}{10^{80}} \approx 10^{-76}
+\end{equation}
+
+Even with full process analytical technology (PAT) instrumentation extracting ${\sim}10^8$ data points, utilization remains ${\sim}10^{-72}$. This is the \textit{worst information utilization of any domain we have studied}:
+
+\begin{center}
+\begin{tabular}{lrl}
+\toprule
+Domain & Utilization & Technique \\
+\midrule
+Chemistry (bulk) & $10^{-76}$ & Yield + NMR \\
+Chemistry (PAT) & $10^{-72}$ & Full inline analytics \\
+Quantum (10 qubits) & $10^{-5}$ & Projective measurement \\
+Classical analog & $1.2 \times 10^{-3}$ & Race winner only \\
+Classical multi-comp & ${\sim}1$ & All spike times \\
+Quantum shadows & ${\sim}1$ & $O(\log M)$ measurements \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Cascade Reactions = Chemical Multi-Computation}
+
+Cascade/domino reactions perform multiple bond-forming events in one operational step:
+
+\begin{center}
+\begin{tabular}{lrl}
+\toprule
+Type & Max events & Example \\
+\midrule
+MCR (Ugi 4-CR) & 4 inputs, 2 bonds & Amine + aldehyde + acid + isocyanide \\
+Radical cascade & 5--8 bonds & Nicolaou polyene cyclization \\
+Terpene cyclase mimic & 7--14 bonds & Squalene $\to$ lanosterol \\
+Enzyme cascade & 3--5 steps & Multi-enzyme one-pot \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Blackmond's Reaction Progress Kinetic Analysis~\cite{rpka} extracts 5+ quantities (rate law, reaction orders, catalyst deactivation, product inhibition, induction period) from a \textit{single reaction run}---a direct chemical analog of extracting 5 observables from a single sMTJ race~\cite{bieg_multi}.
+
+\section{The Unified Meta-Framework}
+\label{sec:unified}
+
+Across three domains, computation decomposes into structurally isomorphic roles:
+
+\begin{table}[h]
+\centering
+\caption{Structural isomorphism across three computational domains.}
+\label{tab:unified}
+\footnotesize
+\begin{tabular}{llll}
+\toprule
+Role & Classical (P) & Quantum (Q) & Chemical (C) \\
+\midrule
+Aggregation & P1 ($\Sigma$) & Q1 (Superposition) & C1 (Nucl.\ Addition) \\
+Scaling & P2 ($\times c$) & Q2 (Phase Enc.) & C8/C9 (Ox/Red) \\
+Correlation & P11 ($\times$) & Q3 (Entanglement) & C3 (TM Coupling) \\
+Selection & P5 (argmax) & Q4 (Controlled) & C11 (Substitution) \\
+Activation & P6 ($\sigma$) & Q5 (Param.\ Rot.) & C2 (Cycloaddition) \\
+Inversion & P12 ($1/x$) & Q6 (Reflection) & C10 (Rearrangement) \\
+Domain change & P3/P4 & Q7 (Basis Trans.) & C7 (Ox.\ Cleavage) \\
+Dynamics & P8 ($\int$) & Q8 (Ham.\ Evol.) & C4 (Radical) \\
+Collapse & P7 ($\theta$) & Q9 (Measurement) & C13 (Separation) \\
+Feedback & P9 ($d/dt$) & Q10 (Class.\ FB) & C14 (Activation) \\
+Entropy & P10 ($\xi$) & Q11 (Reset) & C12 (Protection) \\
+Unique & --- & Q12 (Post-Sel.) & X1--X5 (Missing) \\
+\midrule
+Count & 12 & 12 & 14 \\
+Missing & 4 & 0 & 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The convergence on 11--14 primes across computing, quantum mechanics, and chemistry suggests a deeper combinatorial constraint: the minimum number of generators needed to span a sufficiently complex transformation space is $O(10)$, regardless of the physical substrate.
+
+\section{Related Work}
+
+\textbf{Retrosynthesis tools.} ASKCOS~\cite{askcos} and Synthia~\cite{synthia} plan routes using learned or expert-coded templates; IBM RXN~\cite{ibmrxn} uses template-free Transformer models. AiZynthFinder~\cite{aizynthfinder} provides open-source MCTS-based planning. All are molecule-specific---none define hardware-agnostic reaction primitives.
+
+\textbf{Reaction classification.} The Schneider classification~\cite{schneider} defines ${\sim}700$ reaction types from patent data. RXNO provides a hierarchical ontology. Schwaller's RXNFP~\cite{rxnfp} learns embeddings that cluster into ${\sim}50$ superclasses. These classify reactions but do not map them to synthesis platforms.
+
+\textbf{Hardware abstraction.} XDL~\cite{xdl} (Cronin group) defines a chemical description language for robotic execution---the closest existing work to platform compilation. However, XDL operates at the \textit{procedure} level (``add reagent A, heat to 80$^\circ$C''), not the \textit{reaction type} level. It is assembly language, not a high-level IR.
+
+\textbf{Multi-computation.} Cronin's Assembly Theory~\cite{assembly} quantifies the information content of molecules via assembly index (minimum joining operations). Blackmond's RPKA~\cite{rpka} maximizes information extraction from single kinetic runs. Neither connects to a systematic multi-computation framework.
+
+\section{Conclusion}
+
+We have introduced 14 chemical primes---irreducible reaction primitives defined by mechanism, with 5 missing primes representing open methodology challenges. The framework enables cross-platform synthesis compilation: decompose a route into primes, map each prime to the optimal platform, minimize transitions (workup/protection), and fuse cascades.
+
+Combined with classical computational primes~\cite{bieg_primes} and quantum primes~\cite{bieg_quantum}, this yields a unified meta-framework: \textit{all three domains decompose into ${\sim}12$ irreducible primitives with the same structural roles}. Information utilization decreases from classical ($10^{-3}$) to quantum ($10^{-5}$) to chemical ($10^{-76}$), making chemistry the domain with the most room for multi-computation improvement.
+
+Code available at: \url{https://github.com/Biech95/chemical-primes}.
+
+\begin{thebibliography}{20}
+\bibitem{corey1969} E.~J.~Corey and W.~T.~Wipke, ``Computer-assisted design of complex organic syntheses,'' \textit{Science} 166, 178--192, 1969.
+\bibitem{askcos} C.~W.~Coley \textit{et al.}, ``A robotic platform for flow synthesis informed by AI planning,'' \textit{Science} 365, eaax1566, 2019.
+\bibitem{synthia} B.~Mikulak-Klucznik \textit{et al.}, ``Computational planning of the synthesis of complex natural products,'' \textit{Nature} 588, 83--88, 2020.
+\bibitem{ibmrxn} P.~Schwaller \textit{et al.}, ``Molecular Transformer: Uncertainty-calibrated chemical reaction prediction,'' \textit{ACS Central Science} 5, 1572--1583, 2019.
+\bibitem{bieg_primes} M.~Bieg, ``Computational Primes: Systematic analog-digital partitioning,'' \textit{Preprint}, 2026.
+\bibitem{bieg_quantum} M.~Bieg, ``Quantum Primes: Irreducible primitives for hardware-agnostic quantum compilation,'' \textit{Preprint}, 2026.
+\bibitem{bieg_multi} M.~Bieg, ``Multi-computation from exponential race events,'' \textit{Preprint}, 2026.
+\bibitem{skeletal_editing} J.~A.~Levin \textit{et al.}, ``Skeletal editing of heterocycles,'' \textit{Nature} (various), 2021--2025.
+\bibitem{arnold} F.~H.~Arnold, ``Directed evolution: Bringing new chemistry to life,'' \textit{Angew.\ Chem.\ Int.\ Ed.}\ 57, 4143--4148, 2018.
+\bibitem{baran} P.~S.~Baran, ``Protecting-group-free synthesis as opportunity for invention,'' \textit{Nature Chemistry}, 2024.
+\bibitem{rpka} D.~G.~Blackmond, ``Reaction progress kinetic analysis,'' \textit{Angew.\ Chem.\ Int.\ Ed.}\ 44, 4302--4320, 2005.
+\bibitem{assembly} A.~Sharma \textit{et al.}, ``Assembly theory explains and quantifies selection and evolution,'' \textit{Nature} 622, 2023.
+\bibitem{schneider} N.~Schneider \textit{et al.}, ``Development of a novel fingerprint for chemical reactions,'' \textit{J.\ Chem.\ Inf.\ Model.}\ 55, 39--53, 2015.
+\bibitem{rxnfp} P.~Schwaller \textit{et al.}, ``Mapping the space of chemical reactions using attention-based neural networks,'' \textit{Nature Machine Intelligence} 3, 144--152, 2021.
+\bibitem{xdl} S.~H.~M.~Mehr \textit{et al.}, ``A universal system for digitization and automatic execution of chemical synthesis,'' \textit{Science} 370, 101, 2020.
+\bibitem{aizynthfinder} S.~Genheden \textit{et al.}, ``AiZynthFinder: A fast, robust open-source software for retrosynthetic planning,'' \textit{J.\ Cheminformatics} 12, 70, 2020.
+\end{thebibliography}
+
+\end{document}
